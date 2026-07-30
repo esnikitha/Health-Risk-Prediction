@@ -1,0 +1,160 @@
+import jsPDF from 'jspdf';
+import { PredictionResult } from '../types.js';
+
+export function downloadPDFReport(prediction: PredictionResult) {
+  const doc = new jsPDF();
+  const pageWidth = doc.internal.pageSize.getWidth();
+
+  // Header Banner
+  doc.setFillColor(15, 23, 42); // Dark slate header
+  doc.rect(0, 0, pageWidth, 40, 'F');
+
+  doc.setTextColor(255, 255, 255);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(20);
+  doc.text('Personalized Health Risk Assessment Report', 14, 22);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(10);
+  doc.setTextColor(148, 163, 184);
+  doc.text(`Generated on: ${new Date(prediction.timestamp).toLocaleString()} | ID: ${prediction.id}`, 14, 32);
+
+  let y = 50;
+
+  // Patient Demographic Section
+  doc.setTextColor(30, 41, 59);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(13);
+  doc.text('1. Patient Profile Summary', 14, y);
+  y += 8;
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(10);
+  doc.setTextColor(51, 65, 85);
+
+  const inp = prediction.inputs;
+  doc.text(`Age: ${inp.age} yrs   |   Gender: ${inp.gender}   |   BMI: ${prediction.bmi} (${prediction.bmiCategory})`, 14, y);
+  y += 6;
+  doc.text(`Blood Pressure: ${inp.systolicBp}/${inp.diastolicBp} mmHg   |   Glucose: ${inp.glucose} mg/dL   |   Cholesterol: ${inp.cholesterol} mg/dL`, 14, y);
+  y += 6;
+  doc.text(`Smoking: ${inp.smoking}   |   Alcohol: ${inp.alcohol}   |   Exercise: ${inp.exerciseHours} hrs/week`, 14, y);
+  y += 12;
+
+  // Prediction Result Section
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(13);
+  doc.setTextColor(30, 41, 59);
+  doc.text('2. Machine Learning Disease Risk Prediction', 14, y);
+  y += 8;
+
+  // Box for Risk
+  const isHigh = prediction.riskCategory === 'High Risk';
+  const isMed = prediction.riskCategory === 'Medium Risk';
+  
+  if (isHigh) doc.setFillColor(254, 226, 226);
+  else if (isMed) doc.setFillColor(254, 243, 199);
+  else doc.setFillColor(220, 252, 231);
+
+  doc.rect(14, y, pageWidth - 28, 24, 'F');
+
+  doc.setFontSize(14);
+  if (isHigh) doc.setTextColor(185, 28, 28);
+  else if (isMed) doc.setTextColor(180, 83, 9);
+  else doc.setTextColor(21, 128, 61);
+
+  doc.text(`Target Condition: ${prediction.diseaseType.toUpperCase().replace('_', ' ')}`, 20, y + 10);
+  doc.text(`Risk Score: ${prediction.riskPercentage}%  [${prediction.riskCategory}]`, 20, y + 18);
+
+  doc.setFontSize(9);
+  doc.setTextColor(71, 85, 105);
+  doc.text(`Algorithm: ${prediction.modelUsed.toUpperCase()} (Confidence: ${(prediction.modelConfidence * 100).toFixed(0)}%)`, pageWidth - 90, y + 14);
+
+  y += 32;
+
+  // AI Clinical Narrative
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(12);
+  doc.setTextColor(30, 41, 59);
+  doc.text('3. AI Clinical Synthesis & Narrative', 14, y);
+  y += 6;
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9.5);
+  doc.setTextColor(51, 65, 85);
+  const splitNarrative = doc.splitTextToSize(prediction.aiNarrative || prediction.explanationSummary, pageWidth - 28);
+  doc.text(splitNarrative, 14, y);
+  y += (splitNarrative.length * 5) + 8;
+
+  // SHAP Feature Importance Section
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(12);
+  doc.setTextColor(30, 41, 59);
+  doc.text('4. Explainable AI (SHAP Feature Attribution)', 14, y);
+  y += 6;
+
+  prediction.shapValues.slice(0, 5).forEach((shap) => {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9);
+    doc.setTextColor(30, 41, 59);
+    const impactText = shap.impact === 'increases_risk' ? `+${shap.shapValue}% Risk` : `${shap.shapValue}% Risk`;
+    doc.text(`• ${shap.label} (${shap.value}): ${impactText}`, 18, y);
+    y += 5;
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(100, 116, 139);
+    doc.text(`  ${shap.explanation}`, 22, y);
+    y += 6;
+  });
+
+  y += 4;
+
+  // Check if page break needed
+  if (y > 230) {
+    doc.addPage();
+    y = 20;
+  }
+
+  // Recommendations Section
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(12);
+  doc.setTextColor(30, 41, 59);
+  doc.text('5. Personalized Clinical Recommendations', 14, y);
+  y += 6;
+
+  prediction.recommendations.forEach((rec) => {
+    if (y > 270) {
+      doc.addPage();
+      y = 20;
+    }
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9);
+    doc.setTextColor(15, 23, 42);
+    doc.text(`[${rec.category.toUpperCase()}] ${rec.title}`, 18, y);
+    y += 5;
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(71, 85, 105);
+    const splitRec = doc.splitTextToSize(rec.description, pageWidth - 36);
+    doc.text(splitRec, 22, y);
+    y += (splitRec.length * 4.5) + 4;
+  });
+
+  // Footer Disclaimer
+  y += 10;
+  if (y > 275) {
+    doc.addPage();
+    y = 260;
+  }
+  doc.setDrawColor(226, 232, 240);
+  doc.line(14, y, pageWidth - 14, y);
+  y += 6;
+
+  doc.setFont('helvetica', 'italic');
+  doc.setFontSize(7.5);
+  doc.setTextColor(148, 163, 184);
+  doc.text('DISCLAIMER: This report is generated by a Machine Learning Health Risk System for educational & screening support only. It does not replace medical diagnosis by a licensed healthcare professional.', 14, y, { maxWidth: pageWidth - 28 });
+
+  doc.save(`Health_Risk_Report_${prediction.diseaseType}_${prediction.id}.pdf`);
+}

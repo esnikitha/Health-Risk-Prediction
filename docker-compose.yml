@@ -1,0 +1,19 @@
+version: '3.8'
+
+services:
+  health-risk-system:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - JWT_SECRET=production_jwt_secret_health_app_2026
+    volumes:
+      - health_data:/app/data
+    restart: always
+
+volumes:
+  health_data:

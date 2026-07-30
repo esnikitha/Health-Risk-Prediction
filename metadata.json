@@ -1,0 +1,6 @@
+{
+  "name": "Personalized Health Risk Prediction System",
+  "description": "An end-to-end Machine Learning health risk prediction system with explainable AI (SHAP), multi-model evaluation, medical recommendations, risk trends dashboard, and PDF reports.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
